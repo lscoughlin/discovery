@@ -43,11 +43,14 @@ class ProviderLoopbackTest {
             var chat = requests.take();
             assertEquals("vendor/chat", chat.path("model").asString());
             assertTrue(chat.path("reasoning").isMissingNode());
-            assertEquals(List.of(1, 0), provider.nativeReranker("vendor/native").rerank("question", List.of("a", "b"), 2, timeout).join());
-            var nativeRequest = requests.take();
-            assertEquals("vendor/native", nativeRequest.path("model").asString());
-            assertEquals("question", nativeRequest.path("query").asString());
-            assertTrue(nativeRequest.path("reasoning").isMissingNode());
+            for (var model : List.of("qwen/qwen3-reranker-8b", "mongodb/rerank-3-lite", "cohere/rerank-v3.5")) {
+                assertEquals(List.of(1, 0),
+                        provider.nativeReranker(model).rerank("question", List.of("a", "b"), 2, timeout).join());
+                var nativeRequest = requests.take();
+                assertEquals(model, nativeRequest.path("model").asString());
+                assertEquals("question", nativeRequest.path("query").asString());
+                assertTrue(nativeRequest.path("reasoning").isMissingNode());
+            }
         } finally { server.stop(0); }
     }
 }

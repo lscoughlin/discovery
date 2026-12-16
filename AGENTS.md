@@ -20,8 +20,8 @@ Clarity owns corpus parsing, indexes, embeddings, and retrieval.
 
 The implementation contract and runtime setup are in
 [doc/design.md](doc/design.md). Keep design documentation under `doc/`.
-This checkout starts with design documentation. Use one Maven module targeting
-Java 25 for implementation, with MCP Java SDK 2.0.1, the JDK HTTP client,
+Discovery builds as one Maven module targeting Java 25 with MCP Java SDK
+2.0.1, the JDK HTTP client,
 Jackson 3 with YAML support, SLF4J/Logback, and JUnit 5.
 
 ## Contracts
@@ -47,4 +47,4 @@ Jackson 3 with YAML support, SLF4J/Logback, and JUnit 5.
 Add tests under `src/test/java` for tool and pipeline behavior. Use a fake
 Clarity stdio process and fake provider HTTP endpoints for integration
 coverage. Test runs use fixtures and require no live credentials or hosted
-requests. Run `mvn verify` once the build exists.
+requests. Run `mvn verify` to test and package the server.

@@ -205,8 +205,11 @@ in question or passage text can still be sent. Keep payloads and credentials
 out of diagnostics. A failed stage uses its Clarity fallback without sending
 the request to a second provider.
 
-Cancel outstanding work when the research call is cancelled. Pass successful
-search results through after the search deadline and apply the same fallback
+An incoming MCP cancellation stops the research request and cancels outstanding
+local futures and hosted HTTP exchanges. MCP Java SDK 2.0.1 cancels the local
+wait for Clarity but does not send wire cancellation from its client. An
+already-sent Clarity search can therefore finish on the shared session. Pass
+completed search results through at the deadline and apply the same fallback
 rules to expired calls.
 
 ## Verification before implementation handoff
@@ -217,9 +220,8 @@ rules to expired calls.
 - Test config loading, independent provider selection, default modes, and
   rejection of unsupported modes or reasoning levels. Verify the effort
   field is sent only to expansion and omitted when unset. Use fake HTTP
-  endpoints to verify each
-  adapter and to cover a mixed-provider request, excerpt limits, index
-  mapping, missing credentials, and fallbacks. Verify that Clarity receives
+  endpoints to verify each adapter and to cover a mixed-provider request,
+  excerpt limits, index mapping, missing credentials, and fallbacks. Verify that Clarity receives
   none of the provider keys.
 - Verify both stages' timeout and cancellation behavior, and test that
   citations survive reranking. Run `mvn verify` with no live API calls.
