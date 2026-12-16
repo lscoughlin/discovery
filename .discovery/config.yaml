@@ -1,0 +1,16 @@
+clarity:
+  # Launch Discovery from this checkout. Change --dir to select another corpus.
+  command: [clarity, mcp, --dir, ../clarity]
+  timeout_seconds: 10
+
+expand:
+  provider: openrouter
+  model: google/gemini-3.1-flash-lite
+  reasoning_effort: minimal
+  timeout_seconds: 5
+
+rerank:
+  provider: openrouter
+  mode: native
+  model: qwen/qwen3-reranker-8b
+  timeout_seconds: 5
