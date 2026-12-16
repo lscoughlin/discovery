@@ -9,6 +9,7 @@ import java.net.http.HttpClient;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import org.github.lscoughlin.discovery.QueryExpander;
 import org.github.lscoughlin.discovery.Reranker;
@@ -76,7 +77,8 @@ public final class Main {
             var service = new ResearchService(expander(config.expand(), environment, endpoints, sender),
                     clarity, reranker(config.rerank(), environment, endpoints, sender),
                     config.expand().timeout(), config.clarity().timeout(), config.rerank().timeout());
-            McpServer.async(transport).serverInfo("discovery", "1.0-SNAPSHOT")
+            var version = Objects.requireNonNullElse(Main.class.getPackage().getImplementationVersion(), "development");
+            McpServer.async(transport).serverInfo("discovery", version)
                     .tools(ResearchTool.specification(request -> Mono.fromFuture(service.research(request))))
                     .build();
             transport.serve();

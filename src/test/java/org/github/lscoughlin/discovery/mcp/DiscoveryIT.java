@@ -24,7 +24,7 @@ class DiscoveryIT {
                 + "\n  timeout_seconds: 5\nexpand:\n  provider: openrouter\n  model: test\n  timeout_seconds: 1\n"
                 + "rerank:\n  provider: openrouter\n  mode: native\n  model: test\n  timeout_seconds: 1\n");
         var builder = new ProcessBuilder(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
-                "-jar", Path.of("target/discovery-1.0-SNAPSHOT.jar").toAbsolutePath().toString(), "--config", config.toString());
+                "-jar", System.getProperty("discovery.jar"), "--config", config.toString());
         for (String key : List.of("OPENROUTER_API_KEY", "ANTHROPIC_API_KEY", "OPENAI_API_KEY")) builder.environment().remove(key);
         builder.redirectError(temp.resolve("stderr.log").toFile());
         Process process = builder.start();
@@ -33,7 +33,8 @@ class DiscoveryIT {
              var out = new BufferedWriter(new OutputStreamWriter(process.getOutputStream(), StandardCharsets.UTF_8))) {
             send(out, Map.of("jsonrpc", "2.0", "id", 1, "method", "initialize", "params", Map.of(
                     "protocolVersion", "2025-03-26", "capabilities", Map.of(), "clientInfo", Map.of("name", "test", "version", "1"))));
-            assertTrue(read(in, executor).has("result"));
+            var initialized = read(in, executor);
+            assertEquals(System.getProperty("discovery.version"), initialized.at("/result/serverInfo/version").asString());
             send(out, Map.of("jsonrpc", "2.0", "method", "notifications/initialized"));
             send(out, Map.of("jsonrpc", "2.0", "id", 2, "method", "tools/list"));
             assertTrue(read(in, executor).toString().contains("research"));

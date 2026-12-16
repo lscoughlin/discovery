@@ -66,8 +66,8 @@ Clarity's bare path when its response supplies no line number.
    responses when some searches fail and set `partial_search: true`. If all
    searches fail, return an MCP tool error. A successful response with no
    matches counts as a successful search.
-   [Clarity MCP contract](../../clarity/clarity-cli/src/main/java/org/github/lscoughlin/clarity/mcp/ClarityMcpServer.java) ·
-   [Clarity location format](../../clarity/clarity-daemon/src/main/java/org/github/lscoughlin/clarity/daemon/Hit.java)
+   [Clarity MCP contract](https://github.com/lscoughlin/clarity/blob/main/clarity-cli/src/main/java/org/github/lscoughlin/clarity/mcp/ClarityMcpServer.java) ·
+   [Clarity location format](https://github.com/lscoughlin/clarity/blob/main/clarity-daemon/src/main/java/org/github/lscoughlin/clarity/daemon/Hit.java)
 3. **Merge candidates.** For each location, keep the first hit in query order
    (original first, then the model's order) and count each location at most
    once per search list. Sum `1 / (60 + rank)` over the search lists where

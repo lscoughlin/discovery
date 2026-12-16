@@ -1,0 +1,35 @@
+version: '3'
+
+tasks:
+  build:
+    desc: Build the shaded JAR and run unit and integration tests.
+    cmds:
+      # Recreate the thin JAR before Shade replaces it with the executable JAR.
+      - mvn -Dmaven.jar.forceCreation=true verify
+
+  test:
+    desc: Run the Maven unit tests.
+    cmds:
+      - mvn test
+
+  dist:
+    desc: Bundle the verified Discovery JAR, launcher, sample config, and documentation into dist/discovery.zip.
+    deps: [build]
+    cmds:
+      - |
+        set -eu
+        final_name="$(mvn -q help:evaluate -Dexpression=project.build.finalName -DforceStdout)"
+        staging="$(mktemp -d "$PWD/target/discovery-dist.XXXXXX")"
+        trap 'rm -rf "$staging"' EXIT
+
+        mkdir -p "$staging/.discovery" "$staging/doc" dist
+        cp "target/$final_name.jar" "$staging/discovery.jar"
+        install -m 755 src/main/sh/discovery.sh "$staging/discovery.sh"
+        cp .discovery/config.yaml "$staging/.discovery/config.yaml"
+        cp README.md "$staging/README.md"
+        cp doc/design.md "$staging/doc/design.md"
+        (
+          cd "$staging"
+          zip -q discovery.zip discovery.jar discovery.sh .discovery/config.yaml README.md doc/design.md
+        )
+        mv "$staging/discovery.zip" dist/discovery.zip
