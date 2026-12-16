@@ -1,2 +1,12 @@
 package org.github.lscoughlin.discovery;
-public interface ClaritySearch extends AutoCloseable { java.util.concurrent.CompletableFuture<java.util.List<SearchHit>> search(String index, String query, int topN, java.time.Duration remaining); void close(); }
+
+import java.time.Duration;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+
+public interface ClaritySearch extends AutoCloseable {
+    CompletableFuture<List<SearchHit>> search(String index, String query, int topN, Duration remaining);
+
+    @Override
+    void close();
+}

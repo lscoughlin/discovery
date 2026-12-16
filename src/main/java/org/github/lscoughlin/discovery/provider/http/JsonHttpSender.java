@@ -1,2 +1,10 @@
 package org.github.lscoughlin.discovery.provider.http;
-public interface JsonHttpSender { java.util.concurrent.CompletableFuture<tools.jackson.databind.JsonNode> send(java.net.http.HttpRequest request); }
+
+import java.net.http.HttpRequest;
+import java.util.concurrent.CompletableFuture;
+import tools.jackson.databind.JsonNode;
+
+@FunctionalInterface
+public interface JsonHttpSender {
+    CompletableFuture<JsonNode> send(HttpRequest request);
+}

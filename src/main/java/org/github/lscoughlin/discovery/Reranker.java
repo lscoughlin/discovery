@@ -1,2 +1,10 @@
 package org.github.lscoughlin.discovery;
-public interface Reranker { java.util.concurrent.CompletableFuture<java.util.List<Integer>> rerank(String question, java.util.List<String> excerpts, int limit, java.time.Duration remaining); }
+
+import java.time.Duration;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+
+@FunctionalInterface
+public interface Reranker {
+    CompletableFuture<List<Integer>> rerank(String question, List<String> excerpts, int limit, Duration remaining);
+}

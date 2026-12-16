@@ -1,2 +1,10 @@
 package org.github.lscoughlin.discovery;
-public interface QueryExpander { java.util.concurrent.CompletableFuture<java.util.List<String>> expand(String question, java.time.Duration remaining); }
+
+import java.time.Duration;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+
+@FunctionalInterface
+public interface QueryExpander {
+    CompletableFuture<List<String>> expand(String question, Duration remaining);
+}
