@@ -20,9 +20,10 @@ Clarity owns corpus parsing, indexes, embeddings, and retrieval.
 
 The implementation contract and runtime setup are in
 [doc/design.md](doc/design.md). Keep design documentation under `doc/`.
-Discovery builds as one Maven module targeting Java 25 with MCP Java SDK
-2.0.1, the JDK HTTP client,
-Jackson 3 with YAML support, SLF4J/Logback, and JUnit 5.
+Discovery builds as one Maven module targeting Java 25. Use the same
+picocli, MCP Java SDK, Jackson 3, SLF4J/Logback, and JUnit versions as the
+sibling Clarity checkout where practical. Discovery uses the JDK HTTP
+client to call model providers.
 
 ## Contracts
 
@@ -36,11 +37,16 @@ Jackson 3 with YAML support, SLF4J/Logback, and JUnit 5.
   original question and candidate excerpts to the configured reranker.
 - When query generation fails, use the original question. When reranking fails,
   return the merged Clarity candidates in deterministic order.
-- Read `OPENROUTER_API_KEY`, `ANTHROPIC_API_KEY`, and `OPENAI_API_KEY` from the
-  process environment. The local `.credentials` file is Git-ignored. Keep its
-  values out of source, config, logs, tests, and the Clarity child environment.
-- Keep stdout reserved for MCP. Send runtime diagnostics to stderr via SLF4J.
-  Keep questions, excerpts, and credentials out of diagnostics.
+- Resolve `${VAR}` references in YAML values after parsing. Each stage's
+  optional `api_key` overrides the provider's environment default. Keep literal
+  keys out of tracked files. `.credentials` and `.discovery/config.local.yaml`
+  are Git-ignored. Strip the default provider key variables and any variables
+  referenced by configured keys from the Clarity child environment.
+- Declare CLI commands and options in picocli. Preserve both the default
+  stdio invocation and the explicit `mcp` command.
+- During MCP sessions, reserve stdout for protocol messages. Send runtime
+  diagnostics to stderr via SLF4J. Keep questions, excerpts, and credentials
+  out of diagnostics.
 
 ## Verification
 

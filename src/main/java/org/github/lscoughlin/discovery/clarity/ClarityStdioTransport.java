@@ -19,6 +19,7 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 
@@ -32,17 +33,18 @@ final class ClarityStdioTransport implements McpClientTransport {
     private Process child;
     private volatile boolean stopped;
 
-    ClarityStdioTransport(List<String> command, Path directory, Runnable disconnected) {
+    ClarityStdioTransport(List<String> command, Path directory, Set<String> credentialVariables, Runnable disconnected) {
         builder = new ProcessBuilder(command).directory(directory.toFile());
-        stripProviderKeys(builder);
+        stripProviderKeys(builder, credentialVariables);
         this.disconnected = disconnected;
     }
 
-    static void stripProviderKeys(ProcessBuilder builder) {
+    static void stripProviderKeys(ProcessBuilder builder, Set<String> credentialVariables) {
         var environment = builder.environment();
         environment.remove("OPENROUTER_API_KEY");
         environment.remove("ANTHROPIC_API_KEY");
         environment.remove("OPENAI_API_KEY");
+        credentialVariables.forEach(environment::remove);
     }
 
     @Override

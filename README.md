@@ -14,6 +14,10 @@ ln -s "$HOME/.local/discovery/discovery.sh" "$HOME/.local/bin/discovery"
 
 The launcher also works directly at `~/.local/discovery/discovery.sh`. It uses `JAVA_HOME` when it points to an executable Java runtime, then checks `PATH`.
 
+Run `discovery --help` for available commands and `discovery --version` for the
+installed version. Both `discovery` and `discovery mcp` start the stdio server.
+Run `discovery mcp --help` for server options.
+
 ## Configure an MCP client
 
 Edit the bundled `.discovery/config.yaml`. Set `clarity.command` to an argument list that launches Clarity in MCP mode against the project containing your index. Use an absolute path for `--dir` if the MCP client starts Discovery from a different directory.
@@ -46,7 +50,39 @@ In an MCP client that accepts a stdio server configuration, register Discovery u
 }
 ```
 
-Supply the API key through your client's environment or secret manager. Set `OPENROUTER_API_KEY`, `ANTHROPIC_API_KEY`, or `OPENAI_API_KEY` for whichever providers you select. Without `--config`, Discovery reads `.discovery/config.yaml` from its working directory. Restart it after editing the config.
+Discovery reads `.discovery/config.yaml` from its working directory unless you
+pass `--config`. Restart it after editing the config.
+
+### API keys and environment variables
+
+Set `api_key` separately under `expand` and `rerank` to override the selected
+provider's environment default. The value can be a literal string in a private
+config file or a reference to an environment variable supplied by your MCP
+client or secret manager.
+
+```yaml
+expand:
+  provider: openrouter
+  model: "${DISCOVERY_EXPAND_MODEL}"
+  api_key: "${DISCOVERY_EXPAND_KEY}"
+
+rerank:
+  provider: openrouter
+  mode: native
+  model: qwen/qwen3-reranker-8b
+  api_key: "${DISCOVERY_RERANK_KEY}"
+```
+
+Discovery substitutes `${VAR}` in YAML values after parsing, including in
+Clarity command arguments and timeout settings. An unset referenced variable
+causes a startup configuration error. Substituted values are used as supplied
+without shell evaluation or recursive expansion.
+
+Omit a stage's `api_key` to use `OPENROUTER_API_KEY`, `ANTHROPIC_API_KEY`, or
+`OPENAI_API_KEY` for that stage's provider. If that default key is unavailable,
+the affected stage falls back. If you store a literal key, keep it in a private
+file such as the Git-ignored `.discovery/config.local.yaml` and select that file
+with `--config`. Keep literal keys out of the checked-in sample.
 
 Expansion and reranking can use different providers and models. For OpenRouter native reranking, choose a model such as `qwen/qwen3-reranker-8b`, `mongodb/rerank-3-lite`, or `cohere/rerank-v3.5`. Anthropic and OpenAI use structured model output for reranking. To control expansion reasoning, set `expand.reasoning_effort` to a level supported by the selected model or omit it to use the provider default. See the [design](doc/design.md#configuration) for the full configuration reference.
 

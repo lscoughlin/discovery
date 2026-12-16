@@ -9,6 +9,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -89,7 +90,8 @@ class ClarityClientTest {
         environment.put("ANTHROPIC_API_KEY", "fixture");
         environment.put("OPENAI_API_KEY", "fixture");
         environment.put("CLARITY_FIXTURE", "fixture");
-        ClarityStdioTransport.stripProviderKeys(process);
+        environment.put("TEAM_EXPANSION_TOKEN", "fixture");
+        ClarityStdioTransport.stripProviderKeys(process, Set.of("TEAM_EXPANSION_TOKEN"));
         assertEquals(java.util.Map.of("CLARITY_FIXTURE", "fixture"), environment);
     }
 

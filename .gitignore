@@ -1,4 +1,5 @@
 /.credentials
+/.discovery/config.local.yaml
 /target/
 /plan/
 .codegraph/

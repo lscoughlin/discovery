@@ -6,10 +6,12 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
-import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import org.github.lscoughlin.discovery.QueryExpander;
 import org.github.lscoughlin.discovery.Reranker;
@@ -17,6 +19,7 @@ import org.github.lscoughlin.discovery.clarity.ClarityClient;
 import org.github.lscoughlin.discovery.config.ConfigException;
 import org.github.lscoughlin.discovery.config.ConfigLoader;
 import org.github.lscoughlin.discovery.config.DiscoveryConfig;
+import org.github.lscoughlin.discovery.config.DiscoveryConfig.ApiKey;
 import org.github.lscoughlin.discovery.config.DiscoveryConfig.Provider;
 import org.github.lscoughlin.discovery.provider.anthropic.AnthropicAdapter;
 import org.github.lscoughlin.discovery.provider.http.JdkJsonHttpSender;
@@ -26,49 +29,77 @@ import org.github.lscoughlin.discovery.provider.openrouter.OpenRouterProvider;
 import org.github.lscoughlin.discovery.research.ResearchService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import picocli.CommandLine;
+import picocli.CommandLine.Command;
+import picocli.CommandLine.ExitCode;
+import picocli.CommandLine.IVersionProvider;
+import picocli.CommandLine.Option;
+import picocli.CommandLine.ScopeType;
 import reactor.core.publisher.Mono;
 
-public final class Main {
+@Command(name = "discovery", mixinStandardHelpOptions = true, versionProvider = Main.Version.class,
+        subcommands = CommandLine.HelpCommand.class,
+        description = "Serve the Discovery research tool over MCP using standard input and output.",
+        footer = "With no subcommand, Discovery starts the MCP server.")
+public final class Main implements Callable<Integer> {
     private static final Logger LOG = LoggerFactory.getLogger(Main.class);
     private static final Endpoints PRODUCTION = new Endpoints(
             URI.create("https://openrouter.ai"),
             URI.create("https://api.anthropic.com/v1/messages"),
             URI.create("https://api.openai.com/v1/responses"));
 
-    private Main() {}
+    @Option(names = "--config", paramLabel = "PATH", scope = ScopeType.INHERIT,
+            description = "Configuration file. Defaults to .discovery/config.yaml in the working directory.")
+    private Path configPath;
 
     public static void main(String[] args) {
+        System.exit(new CommandLine(new Main()).setExpandAtFiles(false).execute(args));
+    }
+
+    @Override
+    public Integer call() {
         var cwd = Path.of("").toAbsolutePath();
         try {
-            var config = ConfigLoader.load(cwd, configPath(args));
-            serve(cwd, config, System.getenv(), PRODUCTION, System.in, System.out);
+            if (configPath != null && configPath.toString().isBlank()) {
+                throw new ConfigException("Expected a nonblank path for --config");
+            }
+            var environment = System.getenv();
+            var config = ConfigLoader.load(cwd, configPath, environment);
+            serve(cwd, config, environment, PRODUCTION, System.in, System.out);
+            return ExitCode.OK;
         } catch (ConfigException e) {
             LOG.atError().log(e.getMessage());
-            System.exit(2);
+            return ExitCode.USAGE;
         } catch (IOException | RuntimeException e) {
             LOG.atError().log("Discovery could not serve MCP over stdio");
-            System.exit(1);
+            return ExitCode.SOFTWARE;
         }
     }
 
-    private static Path configPath(String[] args) {
-        if (args.length == 0) {
-            return null;
+    @Command(name = "mcp", mixinStandardHelpOptions = true, versionProvider = Version.class,
+            description = "Start the Discovery MCP server over standard input and output.")
+    int mcp() {
+        return call();
+    }
+
+    public static final class Version implements IVersionProvider {
+        @Override
+        public String[] getVersion() {
+            return new String[] {"discovery " + version()};
         }
-        if (args.length == 2 && "--config".equals(args[0]) && !args[1].isBlank()) {
-            try {
-                return Path.of(args[1]);
-            } catch (InvalidPathException e) {
-                throw new ConfigException("Invalid --config path");
-            }
-        }
-        throw new ConfigException("Usage: java -jar discovery.jar [--config PATH]");
+    }
+
+    private static String version() {
+        return Objects.requireNonNullElse(Main.class.getPackage().getImplementationVersion(), "development");
     }
 
     static void serve(Path cwd, DiscoveryConfig config, Map<String, String> environment,
             Endpoints endpoints, InputStream input, OutputStream output) throws IOException {
         var transport = new CancellableStdioTransport(input, output);
-        var clarity = new ClarityClient(config.clarity(), cwd);
+        var credentialVariables = new HashSet<String>();
+        config.expand().apiKey().ifPresent(key -> credentialVariables.addAll(key.environmentVariables()));
+        config.rerank().apiKey().ifPresent(key -> credentialVariables.addAll(key.environmentVariables()));
+        var clarity = new ClarityClient(config.clarity(), cwd, credentialVariables);
         var http = HttpClient.newHttpClient();
         var shutdown = Thread.ofPlatform().unstarted(() -> close(transport, clarity, http));
         Runtime.getRuntime().addShutdownHook(shutdown);
@@ -77,8 +108,7 @@ public final class Main {
             var service = new ResearchService(expander(config.expand(), environment, endpoints, sender),
                     clarity, reranker(config.rerank(), environment, endpoints, sender),
                     config.expand().timeout(), config.clarity().timeout(), config.rerank().timeout());
-            var version = Objects.requireNonNullElse(Main.class.getPackage().getImplementationVersion(), "development");
-            McpServer.async(transport).serverInfo("discovery", version)
+            McpServer.async(transport).serverInfo("discovery", version())
                     .tools(ResearchTool.specification(request -> Mono.fromFuture(service.research(request))))
                     .build();
             transport.serve();
@@ -103,7 +133,7 @@ public final class Main {
 
     private static QueryExpander expander(DiscoveryConfig.Expansion config, Map<String, String> environment,
             Endpoints endpoints, JsonHttpSender sender) {
-        var key = credential(config.provider(), environment);
+        var key = credential(config.apiKey(), config.provider(), environment);
         if (key == null || key.isBlank()) {
             return (question, remaining) -> missingCredential();
         }
@@ -118,7 +148,7 @@ public final class Main {
 
     private static Reranker reranker(DiscoveryConfig.Reranking config, Map<String, String> environment,
             Endpoints endpoints, JsonHttpSender sender) {
-        var key = credential(config.provider(), environment);
+        var key = credential(config.apiKey(), config.provider(), environment);
         if (key == null || key.isBlank()) {
             return (question, excerpts, limit, remaining) -> missingCredential();
         }
@@ -135,12 +165,12 @@ public final class Main {
         };
     }
 
-    private static String credential(Provider provider, Map<String, String> environment) {
-        return environment.get(switch (provider) {
+    private static String credential(Optional<ApiKey> apiKey, Provider provider, Map<String, String> environment) {
+        return apiKey.map(ApiKey::value).orElseGet(() -> environment.get(switch (provider) {
             case OPENROUTER -> "OPENROUTER_API_KEY";
             case ANTHROPIC -> "ANTHROPIC_API_KEY";
             case OPENAI -> "OPENAI_API_KEY";
-        });
+        }));
     }
 
     private static <T> CompletableFuture<T> missingCredential() {

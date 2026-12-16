@@ -7,10 +7,12 @@ expand:
   provider: openrouter
   model: google/gemini-3.1-flash-lite
   reasoning_effort: minimal
+  # api_key: "${DISCOVERY_EXPAND_KEY}"
   timeout_seconds: 5
 
 rerank:
   provider: openrouter
   mode: native
   model: qwen/qwen3-reranker-8b
+  # api_key: "${DISCOVERY_RERANK_KEY}"
   timeout_seconds: 5

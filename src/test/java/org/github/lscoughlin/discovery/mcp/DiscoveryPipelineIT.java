@@ -26,6 +26,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import org.github.lscoughlin.discovery.clarity.FakeClarity;
+import org.github.lscoughlin.discovery.config.ConfigLoader;
 import org.github.lscoughlin.discovery.config.DiscoveryConfig;
 import org.github.lscoughlin.discovery.config.DiscoveryConfig.Clarity;
 import org.github.lscoughlin.discovery.config.DiscoveryConfig.Expansion;
@@ -74,6 +75,36 @@ class DiscoveryPipelineIT {
             assertEquals("low", expansion.body().at("/reasoning/effort").asString());
             var ranking = provider.next();
             assertEquals("Bearer fixture-router", ranking.auth());
+            assertRerankRequest(ranking);
+        }
+    }
+
+    @Test
+    void configuredKeysOverrideProviderDefaultsIndependently() throws Exception {
+        var path = Files.writeString(cwd.resolve("keys.yaml"), """
+                clarity:
+                  command: %s
+                expand:
+                  provider: openai
+                  model: fixture-openai-model
+                  reasoning_effort: low
+                  api_key: "${DISCOVERY_EXPAND_TOKEN}"
+                rerank:
+                  provider: openrouter
+                  model: cohere/rerank-v3.5
+                  api_key: "fixture-from-config"
+                """.formatted(JSON.writeValueAsString(FakeClarity.command())));
+        var environment = Map.of("DISCOVERY_EXPAND_TOKEN", "fixture-from-env-reference",
+                "OPENAI_API_KEY", "unused-openai-default", "OPENROUTER_API_KEY", "unused-router-default");
+        var config = ConfigLoader.load(cwd, path, environment);
+        try (var provider = new ProviderFixture(); var wire = start(config, provider, environment)) {
+            wire.sendCall(3, Map.of("index", "fixture-index", "question", ORIGINAL));
+            assertResult(wire.read());
+            var expansion = provider.next();
+            assertEquals("/v1/responses", expansion.path());
+            assertEquals("Bearer fixture-from-env-reference", expansion.auth());
+            var ranking = provider.next();
+            assertEquals("Bearer fixture-from-config", ranking.auth());
             assertRerankRequest(ranking);
         }
     }

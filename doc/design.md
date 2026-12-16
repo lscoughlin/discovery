@@ -101,10 +101,19 @@ model rejection from a provider at request time as a failure of that stage.
 | `clarity.command` | Required nonempty string array with the executable followed by arguments. Use a PATH executable or an explicit path. |
 | `clarity.timeout_seconds` | Positive integer, default 10, for the parallel search round including connection setup. |
 | `expand.provider`, `rerank.provider` | Required per stage. Choose `openrouter`, `anthropic`, or `openai`. |
+| `expand.api_key`, `rerank.api_key` | Optional nonblank string, either a literal or an environment reference. Overrides the selected provider's default key for that stage. |
 | `expand.model`, `rerank.model` | Required per stage. Use the model ID accepted by that provider and endpoint. OpenRouter uses slugs such as `google/gemini-3.1-flash-lite`. |
 | `expand.reasoning_effort` | Optional model-specific reasoning level. Omit it to use the provider default. The sample sets `minimal` for Gemini Flash Lite. |
 | `rerank.mode` | `native` for OpenRouter's dedicated rerank API, or `chat` for structured model ranking. Defaults to `native` on OpenRouter and `chat` on Anthropic and OpenAI. |
 | `expand.timeout_seconds`, `rerank.timeout_seconds` | Positive integer per stage, default 5. |
+
+String values support `${VAR}` substitutions after YAML parsing. Quote
+references inside flow-style YAML arrays, for example
+`command: [clarity, mcp, --dir, "${CLARITY_PROJECT}"]`. Substitution preserves a
+command argument as one string even if its value contains spaces. A referenced
+variable must be set, and the resolved value must satisfy the field's
+validation. Referenced timeout values must resolve to positive integers.
+Discovery substitutes once and performs no shell evaluation.
 
 To use a different dedicated OpenRouter reranker, keep `provider: openrouter`
 and `mode: native`, and set `model` to an eligible slug such as
@@ -181,20 +190,24 @@ original question. Preserve the requested effort on the hosted call.
 
 ## Runtime and credentials
 
-Use one Java 25 Maven module. Use Jackson for config and request data and the
-JDK HTTP client for hosted API calls. Keep MCP request mapping at the server
+Use one Java 25 Maven module. Use picocli for the default and explicit `mcp`
+commands, including standard help and version options. Use Jackson for config
+and request data and the JDK HTTP client for hosted API calls. Keep MCP request mapping at the server
 boundary. Launch Clarity directly as a stdio subprocess, initialize an MCP
 session, reuse it across research calls, and close it with Discovery. Keep
 subprocess diagnostics off protocol stdout.
 
-Read API credentials from Discovery's process environment and exclude all
-three provider keys from the Clarity subprocess environment. The local
-`.credentials` file is Git-ignored. Have the launcher load it into the
-environment before startup. For a trusted shell-format file with plain
-assignments, use `set -a; . ./.credentials; set +a` in the launcher before
-starting Discovery. A missing key triggers the affected stage's fallback.
-If both stages share the missing key, Discovery searches Clarity with the
-original question and returns merged results.
+A configured `api_key` takes precedence for its stage. If omitted, use the
+selected provider's environment variable from the table above. A missing or
+blank default key triggers the affected stage's fallback. An unset variable
+explicitly referenced in the YAML is a configuration error. Clarity's
+subprocess environment excludes the three default key variables and every
+environment variable referenced by a configured `api_key`.
+
+Keep literal keys in a private config such as `.discovery/config.local.yaml`,
+which is Git-ignored. The local `.credentials` file is also Git-ignored. To
+use a trusted shell-format `.credentials` file with plain assignments, have
+the launcher export those assignments before starting Discovery.
 
 **Data sent to hosted providers.** Expansion sends the original question and
 a fixed instruction. Reranking sends the original question and candidate

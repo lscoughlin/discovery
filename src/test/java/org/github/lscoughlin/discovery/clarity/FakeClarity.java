@@ -62,6 +62,13 @@ public final class FakeClarity {
                 String query = arguments.path("query").asString();
                 switch (query) {
                     case "empty" -> reply(request, hits(List.of()));
+                    case "check-credential-environment" -> {
+                        if (System.getenv("DISCOVERY_FIXTURE_PRIVATE_TOKEN") != null) {
+                            reply(request, Map.of("isError", true, "content", List.of()));
+                        } else {
+                            reply(request, hits(List.of()));
+                        }
+                    }
                     case "missing" -> reply(request, Map.of("content", List.of()));
                     case "malformed" -> reply(request, hits(List.of(Map.of("location", 7))));
                     case "error" -> reply(request, Map.of("isError", true, "content", List.of()));

@@ -15,18 +15,25 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeoutException;
 
 public final class ClarityClient implements ClaritySearch {
     private final DiscoveryConfig.Clarity config;
     private final Path workingDirectory;
+    private final Set<String> credentialVariables;
     private Connection current;
     private boolean closed;
 
     public ClarityClient(DiscoveryConfig.Clarity config, Path workingDirectory) {
+        this(config, workingDirectory, Set.of());
+    }
+
+    public ClarityClient(DiscoveryConfig.Clarity config, Path workingDirectory, Set<String> credentialVariables) {
         this.config = config;
         this.workingDirectory = workingDirectory.toAbsolutePath();
+        this.credentialVariables = Set.copyOf(credentialVariables);
     }
 
     @Override
@@ -103,7 +110,7 @@ public final class ClarityClient implements ClaritySearch {
     private final class Connection {
         private final Sinks.Empty<Void> ended = Sinks.empty();
         private final ClarityStdioTransport transport =
-                new ClarityStdioTransport(config.command(), workingDirectory, () -> invalidate(this));
+                new ClarityStdioTransport(config.command(), workingDirectory, credentialVariables, () -> invalidate(this));
         private final McpAsyncClient client = McpClient.async(transport)
                 .requestTimeout(config.timeout()).initializationTimeout(config.timeout()).build();
         // Keep initialization running when an individual subscriber times out or cancels.
