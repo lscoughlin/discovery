@@ -10,8 +10,10 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
+import org.github.lscoughlin.discovery.config.ConfigLoader;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import tools.jackson.databind.json.JsonMapper;
 
 class DiscoveryCliIT {
     @TempDir
@@ -32,6 +34,29 @@ class DiscoveryCliIT {
         assertTrue(mcp.stdout().contains("--config=PATH"));
         assertEquals("", mcp.stderr());
         assertEquals(mcp, run("help", "mcp"));
+    }
+
+    @Test
+    void helpContainsUsableSetupAndToolCallExamples() throws Exception {
+        var help = run("mcp", "--help").stdout();
+        var yaml = String.join("\n", help.lines()
+                .dropWhile(line -> !line.equals("     clarity:"))
+                .takeWhile(line -> !line.isBlank())
+                .map(line -> line.substring(5))
+                .toList());
+        var path = Files.writeString(directory.resolve("example.yaml"), yaml);
+        var config = ConfigLoader.load(directory, path);
+        assertEquals(List.of("clarity", "mcp", "--dir", "/absolute/path/to/project"), config.clarity().command());
+        assertEquals("google/gemini-3.1-flash-lite", config.expand().model());
+        assertEquals("qwen/qwen3-reranker-8b", config.rerank().model());
+
+        var example = help.lines().map(String::strip).filter(line -> line.startsWith("{")).findFirst().orElseThrow();
+        var arguments = new JsonMapper().readTree(example);
+        assertEquals("docs", arguments.path("index").asString());
+        assertTrue(arguments.path("question").isTextual());
+        assertEquals(5, arguments.path("top_k").asInt());
+        assertTrue(help.contains("api_key: \"${MY_KEY}\""));
+        assertTrue(help.contains("args: [\"mcp\", \"--config\""));
     }
 
     @Test

@@ -39,8 +39,8 @@ import reactor.core.publisher.Mono;
 
 @Command(name = "discovery", mixinStandardHelpOptions = true, versionProvider = Main.Version.class,
         subcommands = CommandLine.HelpCommand.class,
-        description = "Serve the Discovery research tool over MCP using standard input and output.",
-        footer = "With no subcommand, Discovery starts the MCP server.")
+        description = "Find and rerank passages from a Clarity index for coding agents over stdio MCP.",
+        footer = DiscoveryHelp.SETUP_AND_USAGE)
 public final class Main implements Callable<Integer> {
     private static final Logger LOG = LoggerFactory.getLogger(Main.class);
     private static final Endpoints PRODUCTION = new Endpoints(
@@ -53,7 +53,10 @@ public final class Main implements Callable<Integer> {
     private Path configPath;
 
     public static void main(String[] args) {
-        System.exit(new CommandLine(new Main()).setExpandAtFiles(false).execute(args));
+        System.exit(new CommandLine(new Main())
+                .setExpandAtFiles(false)
+                .setInterpolateVariables(false) // Keep YAML environment references literal in help.
+                .execute(args));
     }
 
     @Override
@@ -77,7 +80,8 @@ public final class Main implements Callable<Integer> {
     }
 
     @Command(name = "mcp", mixinStandardHelpOptions = true, versionProvider = Version.class,
-            description = "Start the Discovery MCP server over standard input and output.")
+            description = "Start the read-only research tool as a stdio MCP server.",
+            footer = DiscoveryHelp.SETUP_AND_USAGE)
     int mcp() {
         return call();
     }
@@ -109,6 +113,7 @@ public final class Main implements Callable<Integer> {
                     clarity, reranker(config.rerank(), environment, endpoints, sender),
                     config.expand().timeout(), config.clarity().timeout(), config.rerank().timeout());
             McpServer.async(transport).serverInfo("discovery", version())
+                    .instructions(DiscoveryHelp.MCP_INSTRUCTIONS)
                     .tools(ResearchTool.specification(request -> Mono.fromFuture(service.research(request))))
                     .build();
             transport.serve();

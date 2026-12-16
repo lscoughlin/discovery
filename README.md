@@ -16,7 +16,7 @@ The launcher also works directly at `~/.local/discovery/discovery.sh`. It uses `
 
 Run `discovery --help` for available commands and `discovery --version` for the
 installed version. Both `discovery` and `discovery mcp` start the stdio server.
-Run `discovery mcp --help` for server options.
+Run `discovery mcp --help` for a complete configuration and tool-call example.
 
 ## Configure an MCP client
 

@@ -25,17 +25,29 @@ final class ResearchTool {
             Function<ResearchRequest, Mono<ResearchResult>> research) {
         var tool = Tool.builder()
                 .name("research")
-                .description("Find and rank evidence in a Clarity index. Hosted reranking sends candidate excerpts "
-                        + "and the question to the configured provider.")
+                .description("""
+                        Find citable passages in a Clarity index for questions about a codebase or its documentation.
+                        Discovery searches with the original question and query variants, then reranks the hits.
+                        Use hits[].location as the citation (usually path:line) and hits[].text as the evidence.
+                        hits[].truncated marks an excerpt. query_expansion=fallback means the original question
+                        was used alone. ranking=merged means hits are in merged Clarity order.
+                        partial_search=true means some Clarity searches failed or timed out.
+                        Hosted expansion sends the question, and hosted reranking sends the question and
+                        candidate excerpts to their configured providers.
+                        """)
                 .annotations(ToolAnnotations.builder().readOnlyHint(true).openWorldHint(true).build())
                 .inputSchema(Map.of("type", "object", "required", List.of("index", "question"),
                         "additionalProperties", false,
                         "properties", Map.of(
                                 "index", Map.of("type", "string", "minLength", 1,
-                                        "description", "Configured Clarity index name."),
-                                "question", Map.of("type", "string", "minLength", 1, "maxLength", MAX_QUESTION_LENGTH),
+                                        "description", "Exact index name from the target project's .clarity/config.yaml. "
+                                                + "Use Clarity's list_indexes if the index name is unknown."),
+                                "question", Map.of("type", "string", "minLength", 1, "maxLength", MAX_QUESTION_LENGTH,
+                                        "description", "Focused question in natural language. Include known symbols, "
+                                                + "file names, or error messages that help locate relevant passages."),
                                 "top_k", Map.of("type", "integer", "minimum", 1, "maximum", MAX_TOP_K,
-                                        "default", DEFAULT_TOP_K))))
+                                        "default", DEFAULT_TOP_K, "description", "Maximum passages to return. "
+                                                + "Omit for the default. Choose a smaller value when you need less context."))))
                 .build();
         return new AsyncToolSpecification(tool, (exchange, request) -> Mono.defer(() -> {
             ResearchRequest parsed;

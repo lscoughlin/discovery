@@ -186,13 +186,21 @@ class DiscoveryPipelineIT {
         wire.send(Map.of("jsonrpc", "2.0", "id", 1, "method", "initialize",
                 "params", Map.of("protocolVersion", "2025-03-26", "capabilities", Map.of(),
                         "clientInfo", Map.of("name", "fixture", "version", "1"))));
-        assertEquals("discovery", wire.read().at("/result/serverInfo/name").asString());
+        var initialize = wire.read().path("result");
+        assertEquals("discovery", initialize.at("/serverInfo/name").asString());
+        assertTrue(initialize.path("instructions").asString().contains("Use research"));
+        assertTrue(initialize.path("instructions").asString().contains("Cite returned hit locations"));
         wire.send(Map.of("jsonrpc", "2.0", "method", "notifications/initialized"));
         wire.send(Map.of("jsonrpc", "2.0", "id", 2, "method", "tools/list"));
         var tools = wire.read().at("/result/tools");
         assertEquals(1, tools.size());
         assertEquals("research", tools.at("/0/name").asString());
         assertTrue(tools.at("/0/annotations/readOnlyHint").asBoolean());
+        assertTrue(tools.at("/0/description").asString().contains("hits[].location"));
+        assertTrue(tools.at("/0/description").asString().contains("partial_search=true"));
+        assertTrue(tools.at("/0/inputSchema/properties/index/description").asString().contains(".clarity/config.yaml"));
+        assertTrue(tools.at("/0/inputSchema/properties/question/description").asString().contains("natural language"));
+        assertEquals(5, tools.at("/0/inputSchema/properties/top_k/default").asInt());
         return wire;
     }
 
